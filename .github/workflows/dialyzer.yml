@@ -9,7 +9,7 @@ jobs:
   dialyzer:
     runs-on: ubuntu-24.04
     container:
-      image: erlang:24-slim
+      image: erlang:24.3.4.17-slim@sha256:35d0ab4662a5a26b21ad5d4711b49ebdc2cf6df10e3e0b4a6c060f43c09a41af
     steps:
       - uses: actions/checkout@v4
       - name: Cache PLTs

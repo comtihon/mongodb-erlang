@@ -7,26 +7,32 @@ on:
 
 jobs:
   test:
+    name: test (${{ matrix.erlang }}, ${{ matrix.mongodb }})
     runs-on: ubuntu-24.04
     strategy:
       matrix:
         include:
-          # Erlang 24 & 25: Test MongoDB 5.0 and 6.0 (use older Debian with libssl1.1)
+          # MongoDB 5.0.2 needs Bullseye's libssl1.1. Use Bookworm for 6.0 and 7.0.
           - erlang: 24
             mongodb: "5.0.2"
+            image: erlang:24.3.4.17@sha256:487a2192d2bb9a9241e1b908ffce8efb19b1152a59cd25eb9ccc5470729e2eb1
           - erlang: 24
             mongodb: "6.0.16"
+            image: erlang:24.3.4.17@sha256:49e6634c692ca23fb66b4f73592d4b03d1ec506bb9ac342c88da1145b648f9d5
           - erlang: 25
             mongodb: "5.0.2"
+            image: erlang:25.3.2.21@sha256:190663f7986cd78f889941671f5aac44b0c1c8f7c031e08a978b2910117889eb
           - erlang: 25
             mongodb: "6.0.16"
-          # Erlang 26: Test MongoDB 6.0 and 7.0 (Debian Bookworm, uses Ubuntu packages with libssl3)
+            image: erlang:25.3.2.21@sha256:a7292ee0ddf42c50dc29363433353202a72cd0f8ae44c00b3b6b1a277c69a090
           - erlang: 26
             mongodb: "6.0.16"
+            image: &erlang26 erlang:26.2.5.21@sha256:26fbbe7a3eed809fce152dc8955e7aaad0d764031c60130377dfd53c6f1a3323
           - erlang: 26
             mongodb: "7.0.12"
+            image: *erlang26
     container:
-      image: erlang:${{ matrix.erlang }}
+      image: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/install_mongo_debian.sh ${{ matrix.mongodb }}
@@ -59,10 +65,10 @@ jobs:
   buildinfo_auth_regression:
     runs-on: ubuntu-24.04
     container:
-      image: erlang:26
+      image: *erlang26
     services:
       mongo82:
-        image: mongo:8.2.5
+        image: mongo:8.2.5@sha256:60aa240412f473f672ec8b282fd5651aa156dcc7a220f81f5381ce768ccc3167
         env:
           MONGO_INITDB_ROOT_USERNAME: admin
           MONGO_INITDB_ROOT_PASSWORD: admin
