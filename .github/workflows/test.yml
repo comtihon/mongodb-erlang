@@ -99,13 +99,14 @@ jobs:
           --health-start-period 15s
     steps:
       - uses: actions/checkout@v7
-      - run: ./rebar3 ct --suite=test/buildinfo_auth_SUITE.erl --suite=test/op_msg_auth_source_SUITE.erl
+      - run: ./rebar3 ct --suite=test/buildinfo_auth_SUITE.erl,test/op_msg_auth_source_SUITE.erl
         env:
           MONGO_AUTH_HOST: mongo82
           MONGO_AUTH_PORT: "27017"
           MONGO_AUTH_USER: admin
           MONGO_AUTH_PASSWORD: admin
       - name: CT Logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: mongodb-8.2.5-auth-buildinfo-regression-ct_logs
