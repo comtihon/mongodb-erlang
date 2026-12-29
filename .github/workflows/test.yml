@@ -31,6 +31,7 @@ jobs:
           - erlang: 26
             mongodb: "7.0.12"
             image: *erlang26
+            cover: true
     container:
       image: ${{ matrix.image }}
     steps:
@@ -39,23 +40,40 @@ jobs:
       - run: ./scripts/start_mongo_single_node.sh
       - run: ./scripts/start_mongo_cluster.sh
       - run: ./scripts/start_mongo_auth.sh
-      - run: ./rebar3 eunit
-      - run: ./rebar3 ct
-      - name: Archive Replica Set Logs
+      - run: ./rebar3 eunit ${{ matrix.cover && '--cover' || '' }}
+      - run: ./rebar3 ct ${{ matrix.cover && '--cover' || '' }}
+      - name: Generate coverage report and summary
+        if: ${{ matrix.cover }}
+        shell: bash
+        run: |
+          ./rebar3 cover --verbose | tee _build/test/cover/coverage.txt
+          {
+            echo "### Line coverage (OTP ${{ matrix.erlang }}, MongoDB ${{ matrix.mongodb }})"
+            echo ""
+            echo "| Module | Coverage |"
+            echo "| :--- | ---: |"
+            grep '|' _build/test/cover/coverage.txt | grep '%'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: ${{ matrix.cover }}
         uses: actions/upload-artifact@v7
-        if: failure()
         with:
-          name: erlang-${{ matrix.erlang }}-mongodb-${{ matrix.mongodb }}-mongodb_replica_set_logs
-          path: rs0-logs
-          retention-days: 1
-      - name: Archive Single Node Log
+          name: erlang-${{ matrix.erlang }}-mongodb-${{ matrix.mongodb }}-coverage_report
+          path: _build/test/cover/
+          if-no-files-found: error
+          retention-days: 5
+      - name: Archive MongoDB logs
+        if: failure()
         uses: actions/upload-artifact@v7
-        if: failure()
         with:
-          name: erlang-${{ matrix.erlang }}-mongodb-${{ matrix.mongodb }}-single_node.log
-          path: single_node.log
+          name: erlang-${{ matrix.erlang }}-mongodb-${{ matrix.mongodb }}-mongodb_logs
+          path: |
+            rs0-logs/
+            single_node.log
+            /tmp/mongodb-auth.log
           retention-days: 1
       - name: CT Logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: erlang-${{ matrix.erlang }}-mongodb-${{ matrix.mongodb }}-ct_logs
@@ -81,13 +99,14 @@ jobs:
           --health-start-period 15s
     steps:
       - uses: actions/checkout@v7
-      - run: ./rebar3 ct --suite=test/buildinfo_auth_SUITE.erl --suite=test/op_msg_auth_source_SUITE.erl
+      - run: ./rebar3 ct --suite=test/buildinfo_auth_SUITE.erl,test/op_msg_auth_source_SUITE.erl
         env:
           MONGO_AUTH_HOST: mongo82
           MONGO_AUTH_PORT: "27017"
           MONGO_AUTH_USER: admin
           MONGO_AUTH_PASSWORD: admin
       - name: CT Logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: mongodb-8.2.5-auth-buildinfo-regression-ct_logs
